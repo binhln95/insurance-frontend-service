@@ -78,5 +78,21 @@ for path in / /login; do
 done
 
 echo "Deployed: $url"
-[[ -n "${GITHUB_OUTPUT:-}" ]] && echo "url=$url" >>"$GITHUB_OUTPUT"
+
+# GitHub Actions: step output (environment URL) and a summary at the top of the run page.
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "url=$url" >>"$GITHUB_OUTPUT"
+fi
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  {
+    echo "### Deployed to Amplify"
+    echo ""
+    echo "| | |"
+    echo "|---|---|"
+    echo "| Site | $url |"
+    echo "| Commit | \`${GITHUB_SHA:-unknown}\` |"
+    echo "| Amplify job | $job_id ($status) |"
+    echo "| /graphql proxied to | ${backend:-not proxied} |"
+  } >>"$GITHUB_STEP_SUMMARY"
+fi
 exit 0

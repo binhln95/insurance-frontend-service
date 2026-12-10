@@ -58,9 +58,9 @@ jobs:
     permissions:
       contents: read
       id-token: write # GitHub OIDC token, exchanged for the AWS role
-    environment:
-      name: production
-      url: ${{ steps.deploy.outputs.url }}
+    # No `environment:` here, as in the other services' deploy jobs: a job tied to an environment gets the
+    # OIDC subject "...:environment:<name>" instead of "...:ref:refs/heads/main", which the deploy role's
+    # trust policy (deploy/iam/trust-policy.json) does not accept. The site URL is in the job summary.
     steps:
       - uses: actions/checkout@v5
 
