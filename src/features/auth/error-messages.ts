@@ -24,6 +24,10 @@ export function loginErrorMessage(error: unknown): string {
     case 'NETWORK_ERROR':
       return 'Cannot reach the server. Check your connection and try again.'
     default:
+      // In production the gateway hides subgraph failures behind this generic message, with no code.
+      if (error.code === 'UNKNOWN_ERROR' && error.message === 'Subgraph errors redacted') {
+        return 'The sign-in service is temporarily unavailable. Try again in a few minutes.'
+      }
       return error.message || 'Sign-in failed. Try again.'
   }
 }

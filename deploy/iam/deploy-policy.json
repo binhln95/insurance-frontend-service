@@ -1,0 +1,26 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DeployToTheFrontendApp",
+      "Effect": "Allow",
+      "Action": [
+        "amplify:CreateDeployment",
+        "amplify:StartDeployment",
+        "amplify:GetJob",
+        "amplify:GetApp",
+        "amplify:UpdateApp"
+      ],
+      "Resource": [
+        "arn:aws:amplify:ap-northeast-1:925126087404:apps/d2a2g9l8y6i7dt",
+        "arn:aws:amplify:ap-northeast-1:925126087404:apps/d2a2g9l8y6i7dt/*"
+      ]
+    },
+    {
+      "Sid": "ReadBackendPublicUrl",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:ap-southeast-1:925126087404:parameter/insurance/dev/platform/public-url"
+    }
+  ]
+}

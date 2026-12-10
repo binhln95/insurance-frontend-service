@@ -1,0 +1,84 @@
+name: CI/CD
+
+# Pull requests: lint and build. Push to main: lint, build, then deploy to Amplify Hosting.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  # Never cancel a deployment half-way; superseded pull-request runs can stop.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '24'
+  AWS_REGION: ap-northeast-1
+  AMPLIFY_APP_ID: d2a2g9l8y6i7dt
+  AMPLIFY_BRANCH: main
+  # Role created from deploy/iam/: only workflows on main of this repository can assume it.
+  AWS_ROLE_ARN: arn:aws:iam::925126087404:role/insurance-dev-deploy-frontend
+
+jobs:
+  build:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build # tsc -b (type check) + vite build, with .env.production
+
+      - name: Keep the build for the deploy job
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to Amplify
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token, exchanged for the AWS role
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: dist
+          path: dist
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: deploy
+        run: deploy/amplify-deploy.sh
+        env:
+          # /graphql is proxied to the gateway's public URL, which insurance-platform-infrastructure publishes
+          # in SSM. To override it, set the repository variable BACKEND_GRAPHQL_URL (full https:// URL).
+          BACKEND_URL_SSM_PARAMETER: /insurance/dev/platform/public-url
+          BACKEND_SSM_REGION: ap-southeast-1
+          BACKEND_GRAPHQL_URL: ${{ vars.BACKEND_GRAPHQL_URL }}

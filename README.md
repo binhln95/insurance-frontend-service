@@ -148,6 +148,58 @@ Use theme tokens (`bg-primary`, `text-muted-foreground`, …) rather than fixed 
 
 Dark mode uses the `.dark` class on `<html>`. The choice (`light`, `dark` or `system`, default `dark`) is stored in `localStorage` under `insurance.ui.theme`, and a small script in `index.html` applies it before the first paint to avoid a flash of the wrong theme.
 
+## Deployment
+
+The site is hosted on **AWS Amplify Hosting** as a static app, deployed by GitHub Actions (no Git connection in Amplify).
+
+| | |
+|---|---|
+| URL | https://main.d2a2g9l8y6i7dt.amplifyapp.com |
+| Amplify app | `d2a2g9l8y6i7dt` (`insurance-frontend-service`), region **ap-northeast-1**, branch `main` |
+| Deploy role | `insurance-dev-deploy-frontend` (GitHub OIDC; policies in [`deploy/iam/`](deploy/iam)) |
+
+The app is in Tokyo because this AWS account cannot create a second Amplify app in ap-southeast-1 yet. The region does not matter much: Amplify serves the site from CloudFront edge locations everywhere.
+
+### CI/CD
+
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml):
+
+| Trigger | Jobs |
+|---|---|
+| Pull request | Lint, type-check and build |
+| Push to `main` (or run manually) | Lint and build, then deploy the build to Amplify |
+
+The deploy job assumes the AWS role through GitHub OIDC (no stored AWS keys) and runs [`deploy/amplify-deploy.sh`](deploy/amplify-deploy.sh). The script:
+
+1. sets the app's rewrite rules;
+2. uploads `dist/` as a manual deployment and waits for it;
+3. checks that `/` and `/login` answer 200.
+
+To deploy from your machine with your own AWS credentials:
+
+```bash
+npm run build
+AWS_REGION=ap-northeast-1 AMPLIFY_APP_ID=d2a2g9l8y6i7dt \
+  BACKEND_URL_SSM_PARAMETER=/insurance/dev/platform/public-url BACKEND_SSM_REGION=ap-southeast-1 \
+  deploy/amplify-deploy.sh
+```
+
+### How the site reaches the backend
+
+The production build ([`.env.production`](.env.production)) calls `/graphql` on its own origin, and Amplify proxies that path to the GraphQL gateway:
+
+```
+browser ──HTTPS──► https://main.<app>.amplifyapp.com/graphql ──Amplify proxy──► <gateway public URL>/graphql
+```
+
+Because the browser only talks to the site's own origin, the gateway needs no CORS entry for it.
+
+The gateway's address is not stored in this repository. `insurance-platform-infrastructure` publishes its public base URL in SSM at **`/insurance/dev/platform/public-url`** (ap-southeast-1), currently `https://s8x0xxfsvg.execute-api.ap-southeast-1.amazonaws.com`. On every deploy the script reads it, appends `/graphql` and writes the proxy rule. When the backend URL changes, re-run the workflow (**Actions → CI/CD → Run workflow**); no code change is needed.
+
+To point at a different backend without touching SSM, set the repository variable **`BACKEND_GRAPHQL_URL`** (full URL, e.g. `https://<host>/graphql`) under **Settings → Secrets and variables → Actions → Variables**; it takes precedence. Amplify accepts only `https://` proxy targets.
+
+SPA routes (`/dashboard`, `/admin/users`, …) are rewritten to `/index.html` by the rule in [`deploy/amplify-custom-rules.json`](deploy/amplify-custom-rules.json).
+
 ## Known limitations
 
 - **Tokens are stored in `localStorage`**, so any script running on the page can read them. Before production, move the refresh token to an `HttpOnly` cookie (needs support in the identity service).

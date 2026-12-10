@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::925126087404:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": [
+            "repo:binhln95/insurance-frontend-service:ref:refs/heads/main",
+            "repo:binhln95@24991271/insurance-frontend-service@1482326578:ref:refs/heads/main"
+          ]
+        }
+      }
+    }
+  ]
+}
