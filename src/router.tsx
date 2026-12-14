@@ -1,19 +1,48 @@
-import type { ReactNode } from 'react'
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NAV_ITEMS } from '@/config/navigation'
+import { PERMISSIONS } from '@/features/auth/permissions'
 import {
   RedirectIfAuthenticated,
   RequireAuth,
   RequirePermission,
 } from '@/features/auth/route-guards'
+import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
+import { CustomersPage } from '@/pages/customers/CustomersPage'
+import { NewCustomerPage } from '@/pages/customers/NewCustomerPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { NewProductPage } from '@/pages/products/NewProductPage'
+import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
+import { ProductsPage } from '@/pages/products/ProductsPage'
+import { ProductVersionPage } from '@/pages/products/ProductVersionPage'
 import { SectionPage } from '@/pages/SectionPage'
 
-/** Screens built so far; every other menu item shows a placeholder. */
-const PAGES: Record<string, ReactNode> = {
-  '/dashboard': <DashboardPage />,
+/**
+ * Screens built so far, as child routes of their menu item's path (which already requires the
+ * item's permission). Every other menu item shows a placeholder.
+ */
+const PAGES: Record<string, RouteObject[]> = {
+  '/dashboard': [{ index: true, element: <DashboardPage /> }],
+  '/customers': [
+    { index: true, element: <CustomersPage /> },
+    {
+      path: 'new',
+      element: <RequirePermission permission={PERMISSIONS.customerCreate} />,
+      children: [{ index: true, element: <NewCustomerPage /> }],
+    },
+    { path: ':customerId', element: <CustomerDetailPage /> },
+  ],
+  '/products': [
+    { index: true, element: <ProductsPage /> },
+    {
+      path: 'new',
+      element: <RequirePermission permission={PERMISSIONS.productCreate} />,
+      children: [{ index: true, element: <NewProductPage /> }],
+    },
+    { path: ':productId', element: <ProductDetailPage /> },
+    { path: ':productId/versions/:versionId', element: <ProductVersionPage /> },
+  ],
 }
 
 export const router = createBrowserRouter([
@@ -27,10 +56,9 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: NAV_ITEMS.map((item) => ({
+          path: item.path,
           element: <RequirePermission permission={item.permission} />,
-          children: [
-            { path: item.path, element: PAGES[item.path] ?? <SectionPage item={item} /> },
-          ],
+          children: PAGES[item.path] ?? [{ index: true, element: <SectionPage item={item} /> }],
         })),
       },
     ],

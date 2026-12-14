@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -o /dev/null -w '%{http_code}\\\\n' http://localhost:3000/)",
+      "Bash(timeout 170 node products.mjs)",
+      "Bash(timeout 190 node products.mjs)",
+      "Bash(curl -s http://localhost:4000/graphql -H 'content-type: application/json' -d '{\"query\":\"{ products\\(pageSize:50\\){ items { code versions { versionNumber status effectiveFrom validationProblems } } } }\"}')",
+      "Bash(python3 -c 'import json,sys; [print\\(p[\"code\"], p[\"versions\"]\\) for p in json.load\\(sys.stdin\\)[\"data\"][\"products\"][\"items\"] if p[\"code\"].startswith\\(\"HP-\"\\)]')",
+      "Bash(timeout 200 node products.mjs)",
+      "Bash(lsof -nP -iTCP:3000 -sTCP:LISTEN)"
+    ]
+  }
+}

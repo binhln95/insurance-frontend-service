@@ -4,6 +4,7 @@ import {
   FileSignature,
   FileText,
   LayoutDashboard,
+  Package,
   ReceiptText,
   ScrollText,
   Settings,
@@ -45,6 +46,13 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Operations',
     items: [
+      {
+        title: 'Products',
+        path: '/products',
+        icon: Package,
+        permission: 'product:read',
+        description: 'Insurance products, their versions, plans and pricing.',
+      },
       {
         title: 'Customers',
         path: '/customers',

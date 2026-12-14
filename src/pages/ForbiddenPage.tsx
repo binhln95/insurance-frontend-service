@@ -1,6 +1,5 @@
 import { ShieldX } from 'lucide-react'
-import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { ButtonLink } from '@/components/button-link'
 
 export function ForbiddenPage() {
   return (
@@ -10,9 +9,9 @@ export function ForbiddenPage() {
       <p className="max-w-sm text-sm text-muted-foreground">
         Ask your administrator for a role that includes it.
       </p>
-      <Button variant="outline" render={<Link to="/dashboard" />} nativeButton={false}>
+      <ButtonLink to="/dashboard" variant="outline">
         Back to dashboard
-      </Button>
+      </ButtonLink>
     </div>
   )
 }

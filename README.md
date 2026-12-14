@@ -8,6 +8,8 @@ Web frontend of the Insurance Platform: a **React 19 + TypeScript** single-page 
 - **Session handling**: the session survives a reload, the access token is refreshed shortly before it expires, and refreshes are never run twice in parallel (a reused refresh token revokes the whole session server-side).
 - **Protected routes**: signed-out users go to `/login` and come back to the page they asked for after signing in.
 - **Sidebar menu** grouped by area (Operations, Finance, Administration). Each item needs a permission from the RBAC catalog and is hidden without it; opening its URL directly shows a 403 page. Collapses to icons (`Ctrl/⌘ + B`) and becomes a sheet on mobile.
+- **Products** (product service): the catalog and what is on sale, product creation, versions from draft through approval to sale (submit, approve or reject, publish, suspend, reactivate, retire), plans, coverages, benefits, premiums, eligibility rules with an applicant check, and an audit history. See [Products](#products).
+- **Customers** (customer service): search and filter, register individuals and companies with duplicate review, activate / deactivate / reactivate, edit profile, contacts, addresses and identification documents, and an audit history. See [Customers](#customers).
 - **Dashboard** with the signed-in user's account, organization, roles and permissions.
 - **Theme**: blue shadcn preset, dark by default, with Light / Dark / System switching.
 
@@ -20,7 +22,7 @@ Web frontend of the Insurance Platform: a **React 19 + TypeScript** single-page 
 | Routing | React Router 8 (`createBrowserRouter`) |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
 | Components | shadcn/ui, style `base-nova` (Base UI primitives), icons from `lucide-react` |
-| API | GraphQL over `fetch` (no client library) |
+| API | GraphQL over `fetch` (no client library), server state cached with TanStack Query v5 |
 | Lint | oxlint |
 
 ## Run locally
@@ -35,6 +37,11 @@ cd ../insurance-identity-service && docker compose up --build -d
 
 # insurance-graphql-gateway: Apollo Router on :4000
 cd ../insurance-graphql-gateway && make compose && make up
+
+# insurance-customer-service: subgraph on :5001 (needed for the Customers screens)
+# insurance-product-service:  subgraph on :5002 (needed for the Products screens)
+# after they start, recompose the gateway so it exposes their latest schemas:
+cd ../insurance-graphql-gateway && make sync
 ```
 
 The gateway's CORS policy allows only `http://localhost:3000` (its `FRONTEND_ORIGIN`), which is why the dev server is pinned to port 3000.
@@ -87,19 +94,27 @@ Set in `.env.local` (see `.env.example`). All values are public: they are compil
 
 ```
 src/
-├── main.tsx, App.tsx          # Entry; providers: Theme → Tooltip → Auth → Router
+├── main.tsx, App.tsx          # Entry; providers: Theme → Tooltip → Auth → Query → Router
 ├── router.tsx                 # Routes, generated from the navigation config
 ├── config/
 │   └── navigation.ts          # Menu groups, items, icons, required permissions
 ├── features/
 │   ├── auth/                  # GraphQL auth calls, session storage, AuthProvider,
 │   │                          #   useAuth, route guards, error messages
+│   ├── customers/             # Customer API, query hooks, types, labels, error mapping,
+│   │                          #   and the detail-page sections (components/)
+│   ├── products/              # Product API, query hooks, types, labels, error mapping,
+│   │                          #   lifecycle rules and the version-page sections
 │   └── theme/                 # ThemeProvider, useTheme, light/dark toggle
 ├── components/
+│   ├── form/                  # Shared form pieces: FormDialog, ConfirmDialog, FormField,
+│   │                          #   CheckboxField, country inputs, ItemMenu, formReader
 │   ├── layout/                # AppLayout (sidebar + top bar), AppSidebar, NavUser
 │   └── ui/                    # shadcn/ui components (generated, edit with care)
-├── pages/                     # Login, Dashboard, Section placeholder, 403
-├── lib/                       # graphql client, cn(), helpers
+├── pages/                     # Login, Dashboard, Section placeholder, 403,
+│                              #   customers/ (list, new, detail),
+│                              #   products/ (list, new, product, version)
+├── lib/                       # graphql client, API error messages, formatting, cn()
 ├── hooks/                     # use-mobile (from shadcn sidebar)
 └── index.css                  # Tailwind import + theme variables (light and dark)
 ```
@@ -120,6 +135,60 @@ The menu, the routes and the breadcrumb all come from [`src/config/navigation.ts
 1. Add an item to a group in `NAV_GROUPS`, with a `path`, a lucide `icon` and the `permission` code that grants it (e.g. `claim:read`).
 2. It now appears in the menu for users who hold that permission and shows a "Coming soon" page.
 3. When the screen is ready, map its path to the page component in `PAGES` in [`src/router.tsx`](src/router.tsx).
+
+## Customers
+
+Screens for the customer service, reached through the gateway like every other call.
+
+| Path | Screen | Permission |
+|---|---|---|
+| `/customers` | Search by name, customer number, exact email or phone, type and status. Filters and page live in the URL. | `customer:read` |
+| `/customers/new` | Register an individual or a company, optionally with a first contact, address and identification, and activate at once. | `customer:create` |
+| `/customers/:id` | Profile, contacts, addresses, documents, lifecycle actions and history. | `customer:read` (editing: `customer:update`, deactivating: `customer:deactivate`, history: `audit:read`) |
+
+Business rules the UI follows (from the customer service docs):
+
+- **Duplicates**: when registration returns `POTENTIAL_DUPLICATE`, the form shows the matching customers. *Register anyway* resubmits with `acknowledgePotentialDuplicates: true`.
+- **Activation** needs at least one contact and one address, and a company also needs a *Registered* address. The Activate button stays disabled, with the missing items listed, until they exist.
+- **Reasons**: deactivating, reactivating, changing a name or date of birth, and changing or removing an identification require a reason.
+- **Inactive customers** are read-only until reactivated.
+- **Identification numbers** are shown masked. The full number is fetched only for users with `customer:read_sensitive`.
+- **Errors**: `VALIDATION_ERROR` messages are shown next to the matching field, domain reasons (`customer.phone_invalid`, …) as readable messages, and a `CONCURRENCY_CONFLICT` reloads the customer.
+
+Code lives in [`src/features/customers/`](src/features/customers/) (API, hooks, types, labels, errors, section components) and [`src/pages/customers/`](src/pages/customers/).
+
+## Products
+
+Screens for the product service. A product has a stable identity (code, line of business) and versions; each version holds the terms: currency, sales window, channels, plans and eligibility.
+
+| Path | Screen | Permission |
+|---|---|---|
+| `/products` | *All products*: search by name and line, with each product's latest version and the version on sale. *On sale*: what a sales channel sees (`availableProducts`) on a date, through a channel. | `product:read` |
+| `/products/new` | Create a product and its first version as a draft. | `product:create` |
+| `/products/:id` | Product details, its versions, *New version* (copies a version into a new draft), and history. | `product:read` (editing and new versions: `product:update`, history: `audit:read`) |
+| `/products/:id/versions/:versionId` | Terms, plans with coverages, benefits and premium, eligibility rules and checker, lifecycle actions, and the version's history. | see below |
+
+Lifecycle buttons follow the version's status and the user's permissions:
+
+```
+Draft ──submit──► Pending approval ──approve──► Approved ──publish──► Active ⇄ Suspended
+  ▲                    │ reject (reason)            │                   │          │
+  └────────────────────┘                            └──── retire (reason) ┴──────────┘──► Retired
+```
+
+| Action | Permission | Notes |
+|---|---|---|
+| Edit terms, plans, coverages, benefits, rules | `product:update` | Draft only. Released terms change through a new version. |
+| Set premium | `product:pricing_manage` | Premiums are only fetched and shown with `product:pricing_read`. |
+| Submit | `product:submit` | Disabled until `validationProblems` is empty; the page lists what is missing. |
+| Approve / reject | `product:approve` | Maker-checker: the submitter may not decide (off in local development). |
+| Publish | `product:publish` | Ends the sales window of the version on sale on the day the new one starts. |
+| Suspend / reactivate | `product:suspend` | Suspension and retirement need a reason. |
+| Retire | `product:retire` | |
+
+The *Check an applicant* box runs `checkEligibility` for a plan, date of birth and country, as a sales channel would before quoting.
+
+Code lives in [`src/features/products/`](src/features/products/) and [`src/pages/products/`](src/pages/products/).
 
 ## Authentication
 
@@ -202,7 +271,9 @@ SPA routes (`/dashboard`, `/admin/users`, …) are rewritten to `/index.html` by
 
 ## Known limitations
 
+- **Only `SUPER_ADMIN` holds product permissions.** The identity catalog has the `product:*` codes (migration `AddProductPermissions`), but no other system role grants them yet, so other users do not see Products. Locally the product service runs with auth disabled.
+- **New version from an older version fails.** The product service cannot copy a version it is given by id (`createProductVersion` with `basedOnVersionId` hits an EF Core tracking error). The UI omits the id when the latest version is chosen, which the server copies by default, so only copying an older version fails.
 - **Tokens are stored in `localStorage`**, so any script running on the page can read them. Before production, move the refresh token to an `HttpOnly` cookie (needs support in the identity service).
-- **Menu sections other than Dashboard are placeholders** until their services exist.
+- **Menu sections other than Dashboard, Customers and Products are placeholders** until their services exist.
 - **The bundle is a single chunk over 500 kB** (Vite warns on build). Split it per route with lazy loading when pages grow.
 - **No automated tests yet.**
