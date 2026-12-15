@@ -23,12 +23,15 @@ export function CountryInput({
   defaultValue,
   required,
   invalid,
+  onValueChange,
 }: {
   id: string
   name: string
   defaultValue?: string | null
   required?: boolean
   invalid?: boolean
+  /** For controlled forms: called with the upper-cased value on every keystroke. */
+  onValueChange?: (value: string) => void
 }) {
   return (
     <Input
@@ -46,6 +49,7 @@ export function CountryInput({
       aria-invalid={invalid || undefined}
       onInput={(event) => {
         event.currentTarget.value = event.currentTarget.value.toUpperCase()
+        onValueChange?.(event.currentTarget.value)
       }}
     />
   )

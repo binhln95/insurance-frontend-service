@@ -9,6 +9,9 @@ Web frontend of the Insurance Platform: a **React 19 + TypeScript** single-page 
 - **Protected routes**: signed-out users go to `/login` and come back to the page they asked for after signing in.
 - **Sidebar menu** grouped by area (Operations, Finance, Administration). Each item needs a permission from the RBAC catalog and is hidden without it; opening its URL directly shows a 403 page. Collapses to icons (`Ctrl/⌘ + B`) and becomes a sheet on mobile.
 - **Products** (product service): the catalog and what is on sale, product creation, versions from draft through approval to sale (submit, approve or reject, publish, suspend, reactivate, retire), plans, coverages, benefits, premiums, eligibility rules with an applicant check, and an audit history. See [Products](#products).
+- **Quotations** (quotation service): price a product on sale for a customer with a live premium preview, then revise, accept, reject or cancel the quote. See [Quotations and applications](#quotations-and-applications).
+- **Applications** (quotation service): opened when a quote is accepted; complete the applicant, insured parties and documents against a submission checklist, submit for underwriting, reply to underwriting's requests, or withdraw.
+- **Pricing rules** (quotation service): the rule set in force (loadings, surcharges, discounts, tax), its versions, and new versions.
 - **Customers** (customer service): search and filter, register individuals and companies with duplicate review, activate / deactivate / reactivate, edit profile, contacts, addresses and identification documents, and an audit history. See [Customers](#customers).
 - **Dashboard** with the signed-in user's account, organization, roles and permissions.
 - **Theme**: blue shadcn preset, dark by default, with Light / Dark / System switching.
@@ -101,10 +104,14 @@ src/
 ├── features/
 │   ├── auth/                  # GraphQL auth calls, session storage, AuthProvider,
 │   │                          #   useAuth, route guards, error messages
+│   ├── applications/          # Application API, hooks, types, submission checklist and
+│   │                          #   the detail-page sections
 │   ├── customers/             # Customer API, query hooks, types, labels, error mapping,
-│   │                          #   and the detail-page sections (components/)
+│   │                          #   the detail-page sections and CustomerPicker
 │   ├── products/              # Product API, query hooks, types, labels, error mapping,
 │   │                          #   lifecycle rules and the version-page sections
+│   ├── quotations/            # Quotation and pricing API, hooks, types, terms editor,
+│   │                          #   premium breakdown and lifecycle actions
 │   └── theme/                 # ThemeProvider, useTheme, light/dark toggle
 ├── components/
 │   ├── form/                  # Shared form pieces: FormDialog, ConfirmDialog, FormField,
@@ -113,7 +120,9 @@ src/
 │   └── ui/                    # shadcn/ui components (generated, edit with care)
 ├── pages/                     # Login, Dashboard, Section placeholder, 403,
 │                              #   customers/ (list, new, detail),
-│                              #   products/ (list, new, product, version)
+│                              #   products/ (list, new, product, version),
+│                              #   quotations/ (list, new, detail, revise),
+│                              #   applications/ (list, detail), pricing/
 ├── lib/                       # graphql client, API error messages, formatting, cn()
 ├── hooks/                     # use-mobile (from shadcn sidebar)
 └── index.css                  # Tailwind import + theme variables (light and dark)
@@ -189,6 +198,44 @@ Draft ──submit──► Pending approval ──approve──► Approved ─
 The *Check an applicant* box runs `checkEligibility` for a plan, date of birth and country, as a sales channel would before quoting.
 
 Code lives in [`src/features/products/`](src/features/products/) and [`src/pages/products/`](src/pages/products/).
+
+## Quotations and applications
+
+Screens for the quotation service, which prices products for customers and turns accepted quotes into applications for underwriting.
+
+| Path | Screen | Permission |
+|---|---|---|
+| `/quotations` | Quotes by status (or for one customer, `?customerId=`), and *Open* by quote number. | `quotation:read` |
+| `/quotations/new` | Pick an active customer, a product on sale on the start date, a plan and optional coverages, the insured people, the period, payment frequency and discount codes. *Calculate premium* runs `previewPremium` (nothing is stored); *Create quotation* saves it. | `quotation:create` |
+| `/quotations/:id` | Terms, premium breakdown, revisions, status history, and the actions below. | `quotation:read` |
+| `/quotations/:id/revise` | The same editor, product locked, with an optional reason. | `quotation:update` |
+| `/applications` | Applications by status, and *Open* by application number. | `application:read` |
+| `/applications/:id` | Underwriting requests, applicant, insured parties, documents, the submission checklist, the accepted quote and history. | `application:read` (editing: `application:update`, submit and reply: `application:submit`, withdraw: `application:withdraw`) |
+| `/admin/pricing` | The rule set in force, its versions, and *New version*. | `pricing:read` (new version: `pricing:manage`) |
+
+Quotation lifecycle:
+
+```
+Quoted ──accept (current revision)──► Accepted ──► application opened
+  │ revise: new revision, priced again, valid 30 more days
+  ├── reject (optional reason) ──► Rejected
+  ├── cancel (reason required) ──► Cancelled
+  └── 30 days pass ──► Expired (shown as soon as the date passes)
+```
+
+- **Accepting** sends the current revision number, so terms revised meanwhile are never accepted by mistake. It opens the application and the page goes there.
+- **A revision keeps the product.** A new product means a new quotation.
+- **Creating** sends a `clientRequestId` per form, so saving twice after a lost response does not create two quotes.
+- **The premium shown** is the server's breakdown (base, risk adjustments, surcharges, discounts, tax) with the pricing rule version used.
+
+Application lifecycle: `Draft → Submitted → Under review → Approved / Rejected`, with `More information required` when underwriting asks for something, and `Withdrawn` until a decision.
+
+- **Editing** (applicant, insured parties, documents) is allowed in *Draft* and *More information required*. Each save sends the whole list.
+- **The submission checklist** mirrors the service's checks: applicant with birth or incorporation date, email or phone, address and identification; every insured person with a birth date and identification; insured people matching the quoted birth dates; and a start date not yet passed. Required documents are configured on the server, so a refused submission lists the ones missing.
+- **Fill in from customer** copies the customer's name, birth or incorporation date, primary email, phone and address into the applicant. An identification number is copied only when the user can see it unmasked.
+- **Replying to underwriting** (`provideAdditionalInformation`) sends the reply and returns the application to underwriting.
+
+Code lives in [`src/features/quotations/`](src/features/quotations/), [`src/features/applications/`](src/features/applications/), [`src/pages/quotations/`](src/pages/quotations/), [`src/pages/applications/`](src/pages/applications/) and [`src/pages/pricing/`](src/pages/pricing/).
 
 ## Authentication
 
@@ -271,9 +318,10 @@ SPA routes (`/dashboard`, `/admin/users`, …) are rewritten to `/index.html` by
 
 ## Known limitations
 
-- **Only `SUPER_ADMIN` holds product permissions.** The identity catalog has the `product:*` codes (migration `AddProductPermissions`), but no other system role grants them yet, so other users do not see Products. Locally the product service runs with auth disabled.
+- **Only `SUPER_ADMIN` holds product, quotation and pricing permissions.** The identity catalog has the `product:*`, `quotation:*` and `pricing:*` codes (migrations `AddProductPermissions` and `AddQuotationPermissions`), but no other system role grants them yet, so other users do not see Products, Quotations or Pricing rules. Locally the product and quotation services run with auth disabled.
 - **New version from an older version fails.** The product service cannot copy a version it is given by id (`createProductVersion` with `basedOnVersionId` hits an EF Core tracking error). The UI omits the id when the latest version is chosen, which the server copies by default, so only copying an older version fails.
 - **Tokens are stored in `localStorage`**, so any script running on the page can read them. Before production, move the refresh token to an `HttpOnly` cookie (needs support in the identity service).
-- **Menu sections other than Dashboard, Customers and Products are placeholders** until their services exist.
+- **Menu sections other than Dashboard, Products, Customers, Quotations, Applications and Pricing rules are placeholders** until their services exist.
+- **Required application documents are not listed in advance.** The quotation service has no query for its configured document types, so they appear only when a submission is refused.
 - **The bundle is a single chunk over 500 kB** (Vite warns on build). Split it per route with lazy loading when pages grow.
 - **No automated tests yet.**

@@ -17,6 +17,15 @@ export const PERMISSIONS = {
   productRetire: 'product:retire',
   productPricingRead: 'product:pricing_read',
   productPricingManage: 'product:pricing_manage',
+  quotationRead: 'quotation:read',
+  quotationCreate: 'quotation:create',
+  quotationUpdate: 'quotation:update',
+  applicationRead: 'application:read',
+  applicationUpdate: 'application:update',
+  applicationSubmit: 'application:submit',
+  applicationWithdraw: 'application:withdraw',
+  pricingRead: 'pricing:read',
+  pricingManage: 'pricing:manage',
   auditRead: 'audit:read',
 } as const
 

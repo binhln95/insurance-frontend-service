@@ -160,3 +160,22 @@ export async function mutateCustomer<TName extends CustomerMutationName>(
   )
   return data[name]!
 }
+
+/** Display names of several customers in one request (aliased `customer` fields); unknown ids are left out. */
+export async function getCustomerNames(
+  request: GraphQLRequest,
+  ids: readonly string[],
+): Promise<Record<string, Pick<CustomerSummary, 'id' | 'displayName' | 'customerNumber' | 'type'>>> {
+  if (ids.length === 0) return {}
+  const fields = ids.map((_, i) => `c${i}: customer(id: $id${i}) { id displayName customerNumber type }`).join('\n')
+  const variables = Object.fromEntries(ids.map((id, i) => [`id${i}`, id]))
+  const data = await request<Record<string, Pick<CustomerSummary, 'id' | 'displayName' | 'customerNumber' | 'type'> | null>>(
+    `query CustomerNames(${ids.map((_, i) => `$id${i}: UUID!`).join(', ')}) { ${fields} }`,
+    variables,
+  )
+  return Object.fromEntries(
+    Object.values(data)
+      .filter((c): c is NonNullable<typeof c> => c != null)
+      .map((c) => [c.id, c]),
+  )
+}

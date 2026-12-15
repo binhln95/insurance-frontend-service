@@ -1,4 +1,4 @@
-import { ArrowLeft, Building2, CircleAlert, Info, UserRound } from 'lucide-react'
+import { ArrowLeft, Building2, Calculator, CircleAlert, Info, UserRound } from 'lucide-react'
 import { useParams } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { ButtonLink } from '@/components/button-link'
@@ -31,6 +31,8 @@ export function CustomerDetailPage() {
   const { data: customer, error, isPending } = useCustomer(customerId)
   const canUpdate = usePermission(PERMISSIONS.customerUpdate)
   const canReadAudit = usePermission(PERMISSIONS.auditRead)
+  const canQuote = usePermission(PERMISSIONS.quotationCreate)
+  const canReadQuotes = usePermission(PERMISSIONS.quotationRead)
 
   if (isPending) {
     return (
@@ -84,7 +86,20 @@ export function CustomerDetailPage() {
               </p>
             </div>
           </div>
-          <LifecycleActions customer={customer} />
+          <div className="flex flex-wrap gap-2">
+            {canReadQuotes && (
+              <ButtonLink to={`/quotations?customerId=${customer.id}`} variant="outline">
+                Quotations
+              </ButtonLink>
+            )}
+            {canQuote && customer.status === 'ACTIVE' && (
+              <ButtonLink to={`/quotations/new?customerId=${customer.id}`} variant="outline">
+                <Calculator aria-hidden />
+                New quotation
+              </ButtonLink>
+            )}
+            <LifecycleActions customer={customer} />
+          </div>
         </div>
       </div>
 

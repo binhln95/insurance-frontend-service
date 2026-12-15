@@ -10,12 +10,19 @@ import {
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
 import { CustomersPage } from '@/pages/customers/CustomersPage'
 import { NewCustomerPage } from '@/pages/customers/NewCustomerPage'
+import { ApplicationDetailPage } from '@/pages/applications/ApplicationDetailPage'
+import { ApplicationsPage } from '@/pages/applications/ApplicationsPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { NewProductPage } from '@/pages/products/NewProductPage'
 import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductsPage } from '@/pages/products/ProductsPage'
 import { ProductVersionPage } from '@/pages/products/ProductVersionPage'
+import { PricingRulesPage } from '@/pages/pricing/PricingRulesPage'
+import { NewQuotationPage } from '@/pages/quotations/NewQuotationPage'
+import { QuotationDetailPage } from '@/pages/quotations/QuotationDetailPage'
+import { QuotationsPage } from '@/pages/quotations/QuotationsPage'
+import { ReviseQuotationPage } from '@/pages/quotations/ReviseQuotationPage'
 import { SectionPage } from '@/pages/SectionPage'
 
 /**
@@ -43,6 +50,25 @@ const PAGES: Record<string, RouteObject[]> = {
     { path: ':productId', element: <ProductDetailPage /> },
     { path: ':productId/versions/:versionId', element: <ProductVersionPage /> },
   ],
+  '/quotations': [
+    { index: true, element: <QuotationsPage /> },
+    {
+      path: 'new',
+      element: <RequirePermission permission={PERMISSIONS.quotationCreate} />,
+      children: [{ index: true, element: <NewQuotationPage /> }],
+    },
+    { path: ':quotationId', element: <QuotationDetailPage /> },
+    {
+      path: ':quotationId/revise',
+      element: <RequirePermission permission={PERMISSIONS.quotationUpdate} />,
+      children: [{ index: true, element: <ReviseQuotationPage /> }],
+    },
+  ],
+  '/applications': [
+    { index: true, element: <ApplicationsPage /> },
+    { path: ':applicationId', element: <ApplicationDetailPage /> },
+  ],
+  '/admin/pricing': [{ index: true, element: <PricingRulesPage /> }],
 }
 
 export const router = createBrowserRouter([

@@ -1,10 +1,11 @@
 export function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
+  const format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+  // A DateTime: its date in the browser's time zone.
+  if (value.includes('T')) return format.format(new Date(value))
   // LocalDate has no time zone: format it as a calendar date, not as a UTC instant.
   const [year, month, day] = value.split('-').map(Number)
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-    new Date(year!, month! - 1, day!),
-  )
+  return format.format(new Date(year!, month! - 1, day!))
 }
 
 export function formatDateTime(value: string | null | undefined): string {

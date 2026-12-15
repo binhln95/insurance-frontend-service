@@ -4,6 +4,7 @@ import { useGraphQL } from '@/features/auth/use-graphql'
 import {
   getAuditTrail,
   getCustomer,
+  getCustomerNames,
   mutateCustomer,
   searchCustomers,
   type CustomerMutationName,
@@ -28,12 +29,29 @@ export function useCustomerSearch(search: CustomerSearch) {
   })
 }
 
-export function useCustomer(id: string) {
+export function useCustomer(id: string, enabled = true) {
   const request = useGraphQL()
   const withSensitive = usePermission(PERMISSIONS.customerReadSensitive)
   return useQuery({
     queryKey: customerKeys.detail(id),
     queryFn: () => getCustomer(request, id, withSensitive),
+    enabled: enabled && !!id,
+  })
+}
+
+/**
+ * Names of the customers other records point to (quotations, applications). Empty without
+ * customer:read: callers then show the id.
+ */
+export function useCustomerNames(ids: readonly string[]) {
+  const request = useGraphQL()
+  const canRead = usePermission(PERMISSIONS.customerRead)
+  const unique = [...new Set(ids)].sort()
+  return useQuery({
+    queryKey: ['customers', 'names', unique],
+    queryFn: () => getCustomerNames(request, unique),
+    enabled: canRead && unique.length > 0,
+    staleTime: 5 * 60_000,
   })
 }
 

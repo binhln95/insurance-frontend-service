@@ -1,10 +1,12 @@
 import {
   Building2,
+  Calculator,
   ClipboardCheck,
   FileSignature,
   FileText,
   LayoutDashboard,
   Package,
+  Percent,
   ReceiptText,
   ScrollText,
   Settings,
@@ -61,11 +63,18 @@ export const NAV_GROUPS: NavGroup[] = [
         description: 'Policyholders and their contact details.',
       },
       {
+        title: 'Quotations',
+        path: '/quotations',
+        icon: Calculator,
+        permission: 'quotation:read',
+        description: 'Priced offers for customers, their revisions and acceptance.',
+      },
+      {
         title: 'Applications',
         path: '/applications',
         icon: FileSignature,
         permission: 'application:read',
-        description: 'New business applications and their status.',
+        description: 'Applications from accepted quotations, completed and submitted for underwriting.',
       },
       {
         title: 'Underwriting',
@@ -139,6 +148,13 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Building2,
         permission: 'tenant:read',
         description: 'Insurers, brokers and other tenants on the platform.',
+      },
+      {
+        title: 'Pricing rules',
+        path: '/admin/pricing',
+        icon: Percent,
+        permission: 'pricing:read',
+        description: 'Loadings, discounts and tax applied to quotations.',
       },
       {
         title: 'Audit log',
