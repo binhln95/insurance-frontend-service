@@ -11,6 +11,7 @@ import { DocumentsSection } from '@/features/applications/components/DocumentsSe
 import { InformationRequestsSection } from '@/features/applications/components/InformationRequestsSection'
 import { InsuredPartiesSection } from '@/features/applications/components/InsuredPartiesSection'
 import { SubmissionPanel } from '@/features/applications/components/SubmissionPanel'
+import { ApplicationPolicyPanel } from '@/features/policies/components/ApplicationPolicyPanel'
 import { useApplication } from '@/features/applications/hooks'
 import { APPLICATION_STATUS_LABELS } from '@/features/applications/labels'
 import type { Application } from '@/features/applications/types'
@@ -147,6 +148,7 @@ function ApplicationView({ application }: { application: Application }) {
           </div>
           <div className="flex flex-col gap-6 xl:sticky xl:top-20">
             <SubmissionPanel application={application} />
+            <ApplicationPolicyPanel application={application} />
           </div>
         </TabsContent>
 

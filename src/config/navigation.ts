@@ -5,6 +5,7 @@ import {
   FileSignature,
   FileText,
   LayoutDashboard,
+  ListChecks,
   Package,
   Percent,
   ReceiptText,
@@ -81,7 +82,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/underwriting',
         icon: ClipboardCheck,
         permission: 'underwriting:review',
-        description: 'Applications waiting for a risk decision.',
+        description: 'Underwriting cases: rule assessments, referrals and risk decisions.',
       },
       {
         title: 'Policies',
@@ -155,6 +156,13 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Percent,
         permission: 'pricing:read',
         description: 'Loadings, discounts and tax applied to quotations.',
+      },
+      {
+        title: 'Underwriting rules',
+        path: '/admin/underwriting-rules',
+        icon: ListChecks,
+        permission: 'underwriting_rule:read',
+        description: 'The versioned rules that assess applications for underwriting.',
       },
       {
         title: 'Audit log',

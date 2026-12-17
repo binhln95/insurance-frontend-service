@@ -138,3 +138,21 @@ export function useVersionMutation<TName extends VersionMutationName>(name: TNam
     },
   })
 }
+
+/** Product names by id, for screens that only hold product ids (the first 100 products, as product search returns them). */
+export function useProductNames() {
+  const request = useGraphQL()
+  const canRead = usePermission(PERMISSIONS.productRead)
+  return useQuery({
+    queryKey: ['products', 'names'],
+    queryFn: async () => {
+      const page = await searchProducts(request, { page: 1, pageSize: 100 })
+      return Object.fromEntries(page.items.map((p) => [p.id, { name: p.name, code: p.code }])) as Record<
+        string,
+        { name: string; code: string }
+      >
+    },
+    enabled: canRead,
+    staleTime: 5 * 60_000,
+  })
+}
