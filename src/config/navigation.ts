@@ -1,4 +1,5 @@
 import {
+  Bell,
   Building2,
   Calculator,
   ClipboardCheck,
@@ -97,6 +98,13 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ShieldAlert,
         permission: 'claim:read',
         description: 'Claims from first notice to settlement.',
+      },
+      {
+        title: 'Notifications',
+        path: '/notifications',
+        icon: Bell,
+        permission: 'notification:read',
+        description: 'E-mails, SMS and push messages sent to customers, their templates and preferences.',
       },
     ],
   },

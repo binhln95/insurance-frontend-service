@@ -10,6 +10,11 @@ import {
 import { ClaimDetailPage } from '@/pages/claims/ClaimDetailPage'
 import { ClaimsPage } from '@/pages/claims/ClaimsPage'
 import { NewClaimPage } from '@/pages/claims/NewClaimPage'
+import { NotificationDetailPage } from '@/pages/notifications/NotificationDetailPage'
+import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
+import { RecipientsPage } from '@/pages/notifications/RecipientsPage'
+import { TemplateDetailPage } from '@/pages/notifications/TemplateDetailPage'
+import { TemplatesPage } from '@/pages/notifications/TemplatesPage'
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
 import { CustomersPage } from '@/pages/customers/CustomersPage'
 import { NewCustomerPage } from '@/pages/customers/NewCustomerPage'
@@ -102,6 +107,13 @@ const PAGES: Record<string, RouteObject[]> = {
       children: [{ index: true, element: <NewClaimPage /> }],
     },
     { path: ':claimId', element: <ClaimDetailPage /> },
+  ],
+  '/notifications': [
+    { index: true, element: <NotificationsPage /> },
+    { path: 'templates', element: <TemplatesPage /> },
+    { path: 'templates/:templateId', element: <TemplateDetailPage /> },
+    { path: 'recipients', element: <RecipientsPage /> },
+    { path: ':notificationId', element: <NotificationDetailPage /> },
   ],
   '/payments': [
     { index: true, element: <PaymentsPage /> },
